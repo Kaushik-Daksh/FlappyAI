@@ -1,0 +1,31 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Test and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE and editor
+.vscode/
+.idea/
+
+# Logs
+logs/
+*.log
+
+# Model checkpoints
+models/*.pth
+models/*.pt
+models/*.onnx
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

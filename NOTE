@@ -1,0 +1,12 @@
+Algorithmic Agent — Baseline v1
+
+Environment: FlappyBird-v0
+Observation: 12 numerical features
+Agent: Position-based gap-centre controller
+Tolerance: 0.03
+Episodes: 10
+
+Average pipes: 7.2
+Best episode: 16
+Worst episode: 2
+Average frames: 319.7
