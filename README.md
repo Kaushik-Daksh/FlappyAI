@@ -38,6 +38,11 @@ FlappyAI/
 │   ├── predictive_agent.py
 │   ├── mpc_agent.py
 │   └── mpc_agent_v31.py
+├── docs/
+│   ├── DEVELOPMENT_LOG.md
+│   ├── EXPERIMENTS.md
+│   ├── FAILURE_ANALYSIS.md
+│   └── ROADMAP.md
 ├── evaluation/
 │   ├── diagnostics/
 │   ├── evaluate.py
