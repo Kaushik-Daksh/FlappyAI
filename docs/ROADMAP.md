@@ -6,7 +6,9 @@ This document outlines the planned development of FlappyAI.
 
 MPC V3.1 is the strongest current implementation.
 
-It reached the 6,000-frame evaluation limit in 59 out of 60 episodes across the two existing evaluation sets.
+With its established configuration (`horizon=30`, `beam_width=20`), it reached the 6,000-frame evaluation limit in 59 out of 60 episodes across the two established evaluation sets.
+
+Additional parameter experiments on seeds 42–71 found that horizon 30 / beam width 20 outperformed the tested alternatives (30/100, 60/20, and 60/100). V3.1 remains the benchmark and will not be modified during V3.2 development.
 
 The next milestone is V3.2.
 
@@ -14,26 +16,43 @@ The next milestone is V3.2.
 
 ## V3.2 — Improved Predictive Control
 
-**Primary goal:** Improve early alignment with upcoming pipe gaps and prevent failures caused by unreachable future gaps.
+**Primary goal:** Improve early alignment with upcoming pipe gaps and prevent failures caused by poor preparation for future gaps.
 
-### 1. Investigate Planner Behaviour
+V3.2 will be developed as a separate agent implementation so V3.1 remains available as a stable baseline.
 
-Before changing the algorithm:
+### 1. First experiment: early alignment scoring
 
-- Identify when valid candidate trajectories become unavailable.
-- Record when emergency behaviour activates.
-- Track bird position and velocity alongside upcoming pipe positions.
-- Determine why the planner fails to prepare for seed 117's gap.
+Change the trajectory-scoring function so that alignment with an approaching pipe gap begins to influence candidate ranking before horizontal overlap.
 
-### 2. Early Gap Alignment
+The first experiment should:
 
-Introduce a way to evaluate alignment with upcoming gaps before horizontal overlap begins.
+- Retain the existing flap penalty.
+- Add a gradual alignment cost as a pipe approaches the bird.
+- Preserve the existing physics simulation.
+- Preserve the existing collision detection and safety margin.
+- Preserve the beam-search structure.
+- Preserve the existing emergency controller initially.
 
-The controller should avoid waiting until a pipe is close before correcting its vertical position.
+This isolates the effect of scoring changes.
 
-### 3. Reachability-Aware Planning
+### 2. Evaluate the scoring change
 
-Evaluate whether the bird can realistically reach a future gap based on:
+Compare V3.2 with V3.1 using identical configurations and seeds.
+
+Priority tests:
+
+- Seed 117 — known V3.1 failure.
+- Seeds 42–71 — original comparison set.
+- Seeds 100–129 — independent validation set.
+- Additional unseen seeds — generalization.
+
+Record average pipes, best and worst episode, average frames, frame-limit episodes, game-over episodes, and runtime.
+
+Do not treat a single successful seed as evidence of a general improvement.
+
+### 3. Reachability-aware planning
+
+After evaluating the scoring change, investigate whether the planner should estimate if the bird can realistically reach a future gap based on:
 
 - Current vertical position.
 - Current vertical velocity.
@@ -41,26 +60,29 @@ Evaluate whether the bird can realistically reach a future gap based on:
 - Time until the pipe arrives.
 - Bird and pipe collision dimensions.
 
-### 4. Improved Emergency Behaviour
+Keep this as a separate change so its effect can be measured independently.
 
-Make emergency decisions account for upcoming obstacles and future reachability rather than relying only on the current bird position.
+### 4. Pipe prediction limits
 
-### 5. Evaluation
+Investigate how the three pipe pairs in the current observation constrain longer-horizon planning.
 
-Compare V3.2 against V3 and V3.1.
+Determine whether the planner needs a more explicit model of future pipe generation before extending its horizon.
 
-Priority tests:
+Do not assume this is the cause of the poor horizon-60 results without further testing.
 
-- Seed 117 — known V3.1 failure.
-- Seeds 100–129 — independent validation set.
-- Seeds 42–71 — original comparison set.
-- Additional unseen seeds — generalization.
+### 5. Improved emergency behaviour
 
-**Success criteria:**
-- Resolve the known seed 117 failure.
+Make emergency decisions account for upcoming obstacles and future reachability rather than relying only on immediate next-step evaluation.
+
+This should be evaluated separately from the first V3.2 scoring experiment.
+
+### 6. Success criteria
+
+- Resolve or improve the known seed 117 failure.
 - Preserve strong performance on previous seed sets.
 - Avoid regressions on previously successful seeds.
 - Improve consistency across unseen seeds.
+- Keep computational cost reasonable.
 
 ---
 

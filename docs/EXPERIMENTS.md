@@ -84,6 +84,8 @@ Independent validation, seeds 100–129:
 
 ## MPC Agent V3.1
 
+### Established baseline: horizon 30, beam width 20
+
 Evaluation, seeds 42–71:
 
 | Metric | Result |
@@ -106,6 +108,27 @@ Independent validation, seeds 100–129:
 | Frame-limit survival | 29/30 |
 | Runtime | 213.51 seconds |
 
+### Parameter comparison: seeds 42–71
+
+The following experiments used the same 30-episode seed set and a 6,000-frame episode limit.
+
+| Horizon | Beam width | Average pipes | Best | Worst | Average frames | Frame-limit episodes | Game-over episodes | Runtime |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 20 | 158.00 | 158 | 158 | 6,000.00 | 30/30 | 0/30 | 225.59 s |
+| 30 | 100 | 150.80 | 158 | 62 | 5,728.60 | 27/30 | 3/30 | 1,510.48 s |
+| 60 | 20 | 113.37 | 158 | 2 | 4,323.60 | 13/30 | 17/30 | 354.25 s |
+| 60 | 100 | 102.70 | 158 | 9 | 3,920.50 | 14/30 | 16/30 | 1,439.43 s |
+
+**Observations:**
+
+- Horizon 30 / beam width 20 was the strongest configuration in this comparison: all 30 episodes reached the frame limit.
+- At horizon 30, increasing beam width to 100 reduced frame-limit survival from 30/30 to 27/30 and increased runtime substantially.
+- At beam width 20, increasing the horizon to 60 reduced frame-limit survival to 13/30.
+- Horizon 60 / beam width 100 reached the frame limit in 14/30 episodes and had the lowest average pipe count of the four configurations.
+- Larger beam width increased runtime substantially in these tests.
+
+These are empirical observations, not a confirmed explanation of the underlying causes. The experiments changed one parameter at a time for the 30/20 versus 30/100 and 30/20 versus 60/20 comparisons. The 60/100 result tests the combined change.
+
 ## V3 vs V3.1
 
 Combined results across both 30-episode seed sets:
@@ -118,6 +141,12 @@ Combined results across both 30-episode seed sets:
 |---|---:|---:|
 | 42–71 | 157.33 | 158.00 |
 | 100–129 | 138.43 | 154.10 |
+
+## V3.2
+
+V3.2 is under development. Its first planned experiment changes the trajectory-scoring function while keeping the V3.1 physics simulation, collision detection, beam-search structure, and emergency controller unchanged.
+
+No V3.2 performance results are recorded yet.
 
 ## Notes
 
