@@ -1,162 +1,169 @@
+
 # Failure Analysis
 
-This document records important failures encountered during FlappyAI development and the lessons learned from them.
+This document records observed failure modes and separates direct observations from possible explanations.
 
-## 1. Predictive Agent V2
+## V2 — Incorrect Future-Pipe Timing
 
-**File:** `agents/predictive_agent.py`
+### Observation
 
-**Evaluation:** Seeds 42–71, 30 episodes.
+In a 30-episode evaluation over seeds 42–71, V2 failed at frame 50 in every episode and passed no pipes.
 
-**Result:** All 30 episodes ended at frame 50 without passing a pipe.
+### Analysis
 
-### Observed problems
+The controller's prediction did not adequately account for when a future pipe would reach the bird's horizontal position.
 
-- The prediction model did not correctly account for the arrival time of future pipes.
-- It treated the current gap as relevant throughout the prediction horizon.
-- It did not adequately account for future pipe positions and collision geometry.
+It effectively continued reasoning about the currently relevant gap instead of switching targets according to predicted pipe motion.
 
-### Lesson
+This is the primary identified design weakness of V2.
 
-Predicting bird movement alone is insufficient. A useful controller must predict the interaction between the bird and moving obstacles over time.
+## V3 — Variability Across Seed Sets
 
----
+### Observation
 
-## 2. MPC Agent V3
+V3 performed strongly on seeds 42–71:
+- Average pipes: 157.33
+- Game overs: 1/30
 
-**File:** `agents/mpc_agent.py`
+However, on seeds 100–129:
+- Average pipes: 138.43
+- Game overs: 9/30
 
-V3 performed very well on the initial evaluation set but showed weaker generalization on independent seeds.
+### Analysis
 
-### Observed problems
+The first seed set alone gave an overly optimistic view of robustness. The second set demonstrated that V3 could still fail under different environment seeds.
 
-- One failure occurred in seeds 42–71.
-- Nine failures occurred in seeds 100–129.
-- The emergency fallback was relatively crude.
-- The controller did not always find a safe trajectory through upcoming gaps.
+The data establishes seed sensitivity, but it does not by itself identify a single cause.
 
-### Lesson
+## V3.1 — Seed 117 Collision Investigation
 
-A controller that performs well on one set of seeds may still have significant weaknesses on unseen scenarios.
+### Initial Failure
 
----
+A V3.1 diagnostic run on seed 117, horizon 30, beam width 20, reached:
+- Frame: 1591
+- Score: 41
+- Bird X: approximately 57
+- Bird Y at collision: approximately 160
+- Bird vertical velocity immediately before collision: 7
 
-## 3. MPC Agent V3.1 — Seed 117
+The relevant pipe pair was approximately:
+- Pipe X: 89.6 px at the reported collision state
+- Upper-pipe lower edge: 170 px
+- Lower-pipe upper edge: 270 px
 
-**File:** `agents/mpc_agent_v31.py`
+The bird's vertical rectangle was approximately Y=160 to Y=184, so it overlapped the upper pipe boundary by approximately 10 px while horizontally intersecting the pipe.
 
-**Seed:** 117  
-**Frames survived:** 1,591  
-**Pipes passed:** 41
+The final recorded frames showed the bird descending:
 
-This was the only failure in the V3.1 independent validation set.
+| Frame | Bird Y | Velocity | Action |
+|---:|---:|---:|---:|
+| 1589 | 139 | 5 | 0 |
+| 1590 | 145 | 6 | 0 |
+| 1591 | 152 | 7 | 0 |
 
-### Collision details
+Following the environment step, the bird reached Y=160 and collided.
 
-At the time of collision:
+### Horizon and Beam Investigation
 
-- Bird X: 57
-- Bird Y: 160
-- Bird vertical velocity: 0
-- Relevant pipe X: 89.6
-- Gap top: 170
-- Gap bottom: 270
+Increasing beam width from 20 to 100 at horizon 30 did not resolve seed 117.
 
-The bird's vertical bounds extended approximately from Y = 160 to Y = 184.
+A horizon 45 / beam 100 run survived to frame 2243 (score 58), then failed at another pipe boundary. Diagnostics showed beam-empty events and fallback actions.
 
-It therefore overlapped the upper pipe by approximately 10 pixels while horizontally intersecting it.
+A horizon 60 / beam 100 run reached the 6000-frame limit for seed 117, but its diagnostic output still showed beam-empty events and fallback use.
 
-### Final frames
+This single-seed result did not establish that the configuration was generally better.
 
-| Frame | Bird Y | Velocity | Pipe X | Action |
-|---|---:|---:|---:|---:|
-| 1589 | 139 | 5 | 101.6 | 0 |
-| 1590 | 145 | 6 | 97.6 | 0 |
-| 1591 | 152 | 7 | 93.6 | 0 |
+### Interpretation
 
-After the final step, the bird reached Y = 160 and collided with the upper pipe.
+The diagnostics show that the bird collided with the upper pipe while descending and that the controller sometimes had to rely on fallback behaviour.
 
-### Likely underlying issue
+They do not establish that increasing the horizon or beam width is a reliable fix. The 30-episode sweep showed that both changes reduced aggregate performance.
 
-The controller did not align the bird with the upcoming gap early enough.
+## V3.1 — Parameter Sweep Regressions
 
-Although the next pipe was already observable, the alignment penalty primarily became relevant during horizontal overlap. By then, the bird was too high to safely enter the gap.
+### Observations
 
-Flapping would have pushed the bird even higher, so changing only the final action would not have solved the problem.
+On seeds 42–71:
 
-### Key lesson
-
-The controller needs to consider whether the bird can reach a future gap safely, rather than evaluating only immediate collision avoidance.
-
----
-
-## 4. V3.1 Parameter Experiments
-
-Four configurations were evaluated on seeds 42–71, each for 30 episodes with a 6,000-frame limit.
-
-| Horizon | Beam width | Average pipes | Frame-limit episodes | Game-over episodes |
+| Horizon | Beam Width | Average Pipes | Frame Limit | Game Over |
 |---:|---:|---:|---:|---:|
 | 30 | 20 | 158.00 | 30/30 | 0/30 |
 | 30 | 100 | 150.80 | 27/30 | 3/30 |
 | 60 | 20 | 113.37 | 13/30 | 17/30 |
 | 60 | 100 | 102.70 | 14/30 | 16/30 |
 
-### Confirmed observations
+### Hypotheses (Not Proven)
 
-- The original horizon 30 / beam width 20 configuration performed best in this comparison.
-- Increasing beam width to 100 at horizon 30 reduced frame-limit survival from 30/30 to 27/30.
-- Increasing horizon to 60 at beam width 20 reduced frame-limit survival to 13/30.
-- The horizon 60 / beam width 100 configuration reached the frame limit in 14/30 episodes.
-- The wider beam configurations took substantially longer to evaluate.
+Potential explanations include:
 
-### Hypotheses requiring further investigation
+1. The scoring function may not rank candidates better simply because more candidates are retained.
+2. A longer horizon may extend beyond the useful pipe information represented in the current observation, making later simulated decisions less reliable.
+3. More search may increase computation without improving the quality of the chosen first action.
+4. Longer candidate rollouts may accumulate scoring effects that do not correspond well to actual survival.
 
-- A larger beam may retain more candidates without improving the ranking quality, so additional search does not necessarily produce better actions.
-- The current scoring function may favour low flap usage over early preparation for an upcoming gap.
-- The observation contains three pipe pairs. A longer planning horizon may extend beyond the useful prediction range of those observed pipes. This is a plausible limitation, but these experiments alone do not prove it caused the regressions.
+These are hypotheses to guide future experiments, not conclusions demonstrated by the parameter sweep.
 
-The parameter experiments show that increasing search depth or width is not, by itself, a reliable improvement. They do not isolate the internal cause of each failure.
+## V3.2 — Early-Alignment Scoring Regression
 
----
+### Observation
 
-## 5. V3.1 Planner Scoring and Fallback Limitations
+V3.2 added an alignment cost to candidate scoring while retaining the V3.1 physics and collision model.
 
-Inspection of `agents/mpc_agent_v31.py` identified several areas for investigation.
+The cost was accumulated during simulated future frames.
 
-### Current trajectory scoring
+It applied:
+- A full alignment cost when a pipe overlapped the bird horizontally.
+- A distance-weighted cost for an approaching pipe within 120 px.
+- A default alignment weight of 0.5.
 
-- Flapping adds a fixed cost of `flap_penalty`.
-- Gap-centre alignment cost is added only when the simulated bird horizontally overlaps a pipe.
-- Consequently, the planner does not explicitly reward early alignment while a pipe is still approaching.
+On seeds 42–71, V3.2 achieved:
 
-This supports the hypothesis that a candidate can be ranked favourably for avoiding flaps even when it is not preparing well for a future gap.
+| Metric | V3.1 | V3.2 |
+|---|---:|---:|
+| Average pipes | 158.00 | 62.93 |
+| Worst | 158 | 4 |
+| Average frames | 6000.00 | 2418.30 |
+| Frame-limit episodes | 30/30 | 3/30 |
+| Game-over episodes | 0/30 | 27/30 |
+| Runtime | 225.59 s | 289.65 s |
 
-### Pipe prediction range
+### Possible Causes
 
-The planner moves the three observed pipe pairs horizontally during simulation. It does not generate additional pipe pairs beyond those present in the observation.
+The following are implementation-based hypotheses, not yet isolated by ablation tests.
 
-Longer horizons therefore need careful treatment because they may extend beyond the range represented by the observed pipes. The effect of this limitation has not yet been isolated experimentally.
+#### 1. Repeated Accumulation
 
-### Emergency behaviour
+The same pipe can contribute alignment cost on many simulated frames.
 
-When the beam becomes empty, the emergency controller compares only the two immediate next actions. It uses bird position, pipe proximity, and collision checks for that next step, but does not search a multi-frame recovery trajectory.
+This may make the alignment term dominate other scoring terms.
 
-This may be insufficient when the bird has already entered a state from which a safe recovery requires planning several frames ahead.
+#### 2. Competing Targets
 
-### Scope of the first V3.2 experiment
+More than one pipe may contribute to the cost during a rollout.
 
-The first V3.2 experiment will change trajectory scoring only by introducing an alignment cost before horizontal overlap. Physics simulation, collision detection, beam-search structure, and emergency behaviour will remain unchanged so that the scoring change can be evaluated independently.
+Their preferred gap centres may not be simultaneously achievable.
 
----
+#### 3. Weight Scale
 
-## 6. Questions for Further Investigation
+The alignment weight of 0.5 may be too large relative to the existing flap penalty and other score terms.
 
-- When does V3.1 first run out of valid candidate trajectories?
-- When and how often does emergency behaviour activate?
-- Does the planner recognize that the bird is too high before reaching the pipe?
-- How early should alignment with the next gap begin?
-- Can reachability be estimated accurately enough to reject impossible trajectories?
-- Does early alignment scoring improve results without introducing regressions on previously successful seeds?
-- How should planning account for pipes that are not represented in the current observation?
+#### 4. Lookahead Shaping
 
-These questions will guide the V3.2 investigation.
+The linear distance weighting may encourage premature or excessive alignment before the next pipe is the immediate control target.
+
+The aggregate results demonstrate that the V3.2 scoring design is unsuccessful in its current form. They do not prove which of these factors caused the regression.
+
+### Decision
+
+Do not replace V3.1 with V3.2.
+
+Preserve V3.2 as a failed experiment and keep its implementation available for future comparison.
+
+## General Experimental Lessons
+
+- Evaluate on identical seed sets when comparing parameter changes.
+- Use a second independent seed set before claiming broad robustness.
+- Change one conceptual part at a time.
+- Preserve known-good versions.
+- Treat diagnostic traces as evidence about individual failures, not proof of population-wide performance.
+- Distinguish measured results from hypotheses about why those results occurred.

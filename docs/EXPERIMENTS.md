@@ -1,157 +1,186 @@
-# Experiment Results
 
-This document records the evaluation configurations and measured performance of FlappyAI agents.
+# Experiments
 
-## Evaluation Environment
+This document records the main evaluation results for FlappyAI. Results should always be interpreted in the context of their seed set, episode limit, and agent configuration.
 
+## Evaluation Conventions
+
+Unless otherwise stated:
 - Environment: `FlappyBird-v0`
-- Observation: 12 numerical features
-- Actions: 0 (no flap), 1 (flap)
-- Maximum evaluation length: 6,000 frames
+- Episode frame limit: 6000
+- One episode per listed seed
+- A frame-limit episode means the agent survived until the imposed 6000-frame limit.
+- Runtime is the total wall-clock time reported by the evaluation script.
 
-## Algorithmic Agent V1
+## V1 — Algorithmic Baseline
 
-Initial evaluation:
+Initial 10-episode run:
+- Average pipes: 7.2
+- Best: 16
+- Worst: 2
+- Average frames: 319.7
 
-| Metric | Result |
-|---|---:|
-| Episodes | 10 |
-| Average pipes | 7.2 |
-| Best episode | 16 |
-| Worst episode | 2 |
-| Average frames | 319.7 |
+Later 30-episode run, seeds 42–71:
+- Average pipes: 3.73
+- Best: 13
+- Worst: 1
+- Average frames: 189.43
 
-Later evaluation, seeds 42–71:
+The difference between these results reinforces the need to compare agents on identical seed sets.
 
-| Metric | Result |
-|---|---:|
-| Episodes | 30 |
-| Average pipes | 3.73 |
-| Best episode | 13 |
-| Worst episode | 1 |
-| Average frames | 189.43 |
+## V2 — Basic Predictive Controller
 
-## Predictive Agent V2
+30 episodes, seeds 42–71:
+- Average pipes: 0
+- All 30 episodes failed at frame 50.
 
-Evaluation, seeds 42–71:
+This version was unsuccessful and is preserved as a historical experiment.
 
-| Metric | Result |
-|---|---:|
-| Episodes | 30 |
-| Average pipes | 0 |
-| Episodes failing at frame 50 | 30 |
+## V3 — MPC Beam-Search Controller
 
-The controller failed consistently due to shortcomings in its prediction of future pipe interactions.
-
-## MPC Agent V3
-
-Configuration:
-- Horizon: 60 by default in the multi-episode evaluation.
-- Beam width: 60 by default in the multi-episode evaluation.
-- Maximum frames: 6,000.
-
-Initial standalone experiment:
+### Seeds 42–71
 
 | Metric | Result |
 |---|---:|
-| Seed | 42 |
-| Horizon | 30 |
-| Beam width | 20 |
-| Frames survived | 6,000 |
-| Pipes passed | 158 |
-
-Evaluation, seeds 42–71:
-
-| Metric | Result |
-|---|---:|
-| Episodes | 30 |
 | Average pipes | 157.33 |
-| Best episode | 158 |
-| Worst episode | 138 |
-| Frame-limit survival | 29/30 |
-| Runtime | 222.44 seconds |
+| Best | 158 |
+| Worst | 138 |
+| Average frames | 5974.1 |
+| Frame-limit episodes | 29/30 |
+| Game-over episodes | 1/30 |
+| Runtime | 222.44 s |
 
-Independent validation, seeds 100–129:
+### Seeds 100–129
 
 | Metric | Result |
 |---|---:|
-| Episodes | 30 |
 | Average pipes | 138.43 |
-| Best episode | 158 |
-| Worst episode | 13 |
-| Frame-limit survival | 21/30 |
-| Runtime | 1,213.54 seconds |
+| Best | 158 |
+| Worst | 13 |
+| Average frames | 5263.90 |
+| Frame-limit episodes | 21/30 |
+| Game-over episodes | 9/30 |
+| Runtime | 1213.54 s |
 
-## MPC Agent V3.1
+## V3.1 — Safety-Margin and Emergency-Action Controller
 
-### Established baseline: horizon 30, beam width 20
-
-Evaluation, seeds 42–71:
-
-| Metric | Result |
-|---|---:|
-| Episodes | 30 |
-| Average pipes | 158 |
-| Best episode | 158 |
-| Worst episode | 158 |
-| Frame-limit survival | 30/30 |
-| Runtime | 225.59 seconds |
-
-Independent validation, seeds 100–129:
+### Seeds 42–71
 
 | Metric | Result |
 |---|---:|
-| Episodes | 30 |
+| Average pipes | 158.00 |
+| Best | 158 |
+| Worst | 158 |
+| Average frames | 6000.00 |
+| Frame-limit episodes | 30/30 |
+| Game-over episodes | 0/30 |
+| Runtime | 225.59 s |
+
+### Seeds 100–129
+
+| Metric | Result |
+|---|---:|
 | Average pipes | 154.10 |
-| Best episode | 158 |
-| Worst episode | 41 |
-| Frame-limit survival | 29/30 |
-| Runtime | 213.51 seconds |
+| Best | 158 |
+| Worst | 41 |
+| Average frames | 5853.03 |
+| Frame-limit episodes | 29/30 |
+| Game-over episodes | 1/30 |
+| Runtime | 213.51 s |
 
-### Parameter comparison: seeds 42–71
+Across these two 30-episode seed sets, V3.1 reached the frame limit in 59/60 episodes.
 
-The following experiments used the same 30-episode seed set and a 6,000-frame episode limit.
+## V3.1 — Horizon and Beam-Width Sweep
 
-| Horizon | Beam width | Average pipes | Best | Worst | Average frames | Frame-limit episodes | Game-over episodes | Runtime |
+All four configurations used seeds 42–71 and a 6000-frame episode limit.
+
+| Horizon | Beam Width | Average Pipes | Best | Worst | Average Frames | Frame Limit | Game Over | Runtime |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 20 | 158.00 | 158 | 158 | 6,000.00 | 30/30 | 0/30 | 225.59 s |
-| 30 | 100 | 150.80 | 158 | 62 | 5,728.60 | 27/30 | 3/30 | 1,510.48 s |
-| 60 | 20 | 113.37 | 158 | 2 | 4,323.60 | 13/30 | 17/30 | 354.25 s |
-| 60 | 100 | 102.70 | 158 | 9 | 3,920.50 | 14/30 | 16/30 | 1,439.43 s |
+| 30 | 20 | 158.00 | 158 | 158 | 6000.00 | 30/30 | 0/30 | 225.59 s |
+| 30 | 100 | 150.80 | 158 | 62 | 5728.60 | 27/30 | 3/30 | 1510.48 s |
+| 60 | 20 | 113.37 | 158 | 2 | 4323.60 | 13/30 | 17/30 | 354.25 s |
+| 60 | 100 | 102.70 | 158 | 9 | 3920.50 | 14/30 | 16/30 | 1439.43 s |
 
-**Observations:**
+### Observations
 
-- Horizon 30 / beam width 20 was the strongest configuration in this comparison: all 30 episodes reached the frame limit.
-- At horizon 30, increasing beam width to 100 reduced frame-limit survival from 30/30 to 27/30 and increased runtime substantially.
-- At beam width 20, increasing the horizon to 60 reduced frame-limit survival to 13/30.
-- Horizon 60 / beam width 100 reached the frame limit in 14/30 episodes and had the lowest average pipe count of the four configurations.
-- Larger beam width increased runtime substantially in these tests.
+- Horizon 30 / beam width 20 was the strongest and fastest of the tested configurations.
+- Increasing beam width to 100 made the search substantially slower and reduced average performance.
+- Increasing the horizon to 60 also reduced performance for both tested beam widths.
+- A larger search does not automatically produce a better controller; candidate ranking quality and the accuracy and coverage of the model remain important.
 
-These are empirical observations, not a confirmed explanation of the underlying causes. The experiments changed one parameter at a time for the 30/20 versus 30/100 and 30/20 versus 60/20 comparisons. The 60/100 result tests the combined change.
+These results do not establish the cause of the regressions. Possible explanations are discussed as hypotheses in `FAILURE_ANALYSIS.md`.
 
-## V3 vs V3.1
+## V3.2 — Early-Alignment Scoring
 
-Combined results across both 30-episode seed sets:
+### Configuration
 
-| Metric | V3 | V3.1 |
-|---|---:|---:|
-| Episodes reaching frame limit | 50/60 | 59/60 |
+- Seeds: 42–71
+- Episodes: 30
+- Horizon: 30
+- Beam width: 20
+- Maximum frames per episode: 6000
+- Alignment weight: 0.5
+- Alignment distance: 120 px
 
-| Seed range | V3 average pipes | V3.1 average pipes |
-|---|---:|---:|
-| 42–71 | 157.33 | 158.00 |
-| 100–129 | 138.43 | 154.10 |
+### Aggregate Results
 
-## V3.2
+| Metric | V3.1 Baseline | V3.2 | Difference |
+|---|---:|---:|---:|
+| Average pipes | 158.00 | 62.93 | −95.07 |
+| Best | 158 | 158 | 0 |
+| Worst | 158 | 4 | −154 |
+| Average frames | 6000.00 | 2418.30 | −3581.70 |
+| Frame-limit episodes | 30/30 | 3/30 | −27 |
+| Game-over episodes | 0/30 | 27/30 | +27 |
+| Runtime | 225.59 s | 289.65 s | +64.06 s |
 
-V3.2 is under development. Its first planned experiment changes the trajectory-scoring function while keeping the V3.1 physics simulation, collision detection, beam-search structure, and emergency controller unchanged.
+### Per-Seed Results
 
-No V3.2 performance results are recorded yet.
+| Seed | Pipes | Frames | Outcome |
+|---:|---:|---:|---|
+| 42 | 148 | 5623 | Game over |
+| 43 | 37 | 1442 | Game over |
+| 44 | 158 | 6000 | Frame limit |
+| 45 | 158 | 6000 | Frame limit |
+| 46 | 34 | 1329 | Game over |
+| 47 | 37 | 1442 | Game over |
+| 48 | 148 | 5623 | Game over |
+| 49 | 110 | 4190 | Game over |
+| 50 | 7 | 312 | Game over |
+| 51 | 8 | 348 | Game over |
+| 52 | 47 | 1817 | Game over |
+| 53 | 22 | 877 | Game over |
+| 54 | 62 | 2382 | Game over |
+| 55 | 59 | 2269 | Game over |
+| 56 | 131 | 4981 | Game over |
+| 57 | 70 | 2685 | Game over |
+| 58 | 58 | 2233 | Game over |
+| 59 | 82 | 3137 | Game over |
+| 60 | 4 | 199 | Game over |
+| 61 | 35 | 1365 | Game over |
+| 62 | 92 | 3512 | Game over |
+| 63 | 19 | 764 | Game over |
+| 64 | 56 | 2156 | Game over |
+| 65 | 16 | 651 | Game over |
+| 66 | 32 | 1252 | Game over |
+| 67 | 19 | 764 | Game over |
+| 68 | 158 | 6000 | Frame limit |
+| 69 | 25 | 990 | Game over |
+| 70 | 7 | 312 | Game over |
+| 71 | 49 | 1894 | Game over |
 
-## Notes
+### Result
 
-- All results use the current experimental environment and evaluation setup.
-- Frame-limit survival means reaching 6,000 frames, not indefinite survival.
-- Results should be compared using identical seeds and configurations.
-- Runtime can vary with system load and should not be treated as a fixed performance guarantee.
-- V3 and V3.1 remain preserved as comparison baselines.
+V3.2 is a clear regression on this evaluation set.
+
+Although three episodes reached the frame limit, the other 27 ended in game over. The average performance fell from 158.00 pipes to 62.93.
+
+The scoring change did not generalize across the tested seeds and should not replace V3.1.
+
+## Next Experiment — V3.3
+
+V3.3 will investigate a more conservative early-alignment scoring approach.
+
+The proposed changes are documented in `ROADMAP.md`.
+
+The evaluation should use the same seeds and configuration as the V3.1 baseline to ensure a meaningful comparison.

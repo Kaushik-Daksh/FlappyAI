@@ -1,54 +1,196 @@
+
 # Development Log
 
-This document summarizes the major development milestones of FlappyAI.
+## Project Overview
 
-## V1 — Algorithmic Agent
+FlappyAI is an experimental project exploring agents that play the Gymnasium Flappy Bird environment. Development has progressed from a simple position-based controller to predictive control and model-predictive control (MPC).
 
-Created a basic position-based controller that compares the bird's vertical position with the centre of the current pipe gap.
+The current objective is to improve reliable survival while keeping experiments reproducible and preserving earlier implementations for comparison.
 
-**Outcome:** Established a baseline but struggled with longer-term survival because it did not account for future pipe positions or sufficiently consider vertical velocity.
+## Environment and Setup
 
-## V2 — Predictive Agent
+- Environment: `FlappyBird-v0` from `flappy-bird-gymnasium`
+- Observation mode: `use_lidar=False`
+- Action `0`: Do not flap
+- Action `1`: Flap
+- Screen dimensions: 288 × 512
+- Bird horizontal position: approximately 57 px
+- Bird dimensions: approximately 34 × 24 px
+- Pipe dimensions: approximately 52 × 320 px
+- Pipe gap: approximately 100 px
+- Pipe horizontal speed: approximately −4 px/frame
+- Gravity: 1
+- Flap velocity: −9
+- Maximum downward velocity: 10
+- Ground Y coordinate: approximately 404.48 px
 
-Introduced basic trajectory prediction to estimate the bird's future vertical movement.
+The 12-value observation contains three pipe records (x, upper-pipe lower edge, lower-pipe upper edge), followed by bird Y position, vertical velocity, and rotation.
 
-**Outcome:** Failed consistently because it did not correctly account for when future pipes would arrive or how the bird would interact with them.
+The environment's documented rewards are approximately:
+- +0.1 per alive frame
+- +1.0 for passing a pipe
+- −1.0 on death
 
-## V3 — Model Predictive Control
+## Agent Versions
 
-Introduced beam-search-based planning to evaluate possible sequences of flap and no-flap actions.
+### V1 — Algorithmic Position Controller
 
-**Outcome:** Major improvement in survival and pipe-passing performance. However, independent evaluation exposed several failure cases.
+File: `agents/algorithmic_agent.py`
 
-## V3.1 — Improved MPC
+V1 uses the current gap centre and the bird's vertical position to decide when to flap. It is a simple baseline and does not explicitly simulate future motion.
 
-Added safety margins and emergency behaviour to improve the reliability of V3.
+Initial 10-episode evaluation:
+- Average pipes: 7.2
+- Best: 16
+- Worst: 2
+- Average frames: 319.7
 
-**Outcome:** Reached the 6,000-frame evaluation limit in 59 of 60 episodes across the two established evaluation sets (seeds 42–71 and 100–129).
+Later 30-episode evaluation over seeds 42–71:
+- Average pipes: 3.73
+- Best: 13
+- Worst: 1
+- Average frames: 189.43
 
-### Additional V3.1 parameter experiments
+The different results demonstrate why evaluation seed sets and run settings must be recorded alongside metrics.
 
-The original V3.1 configuration (`horizon=30`, `beam_width=20`) was compared against three alternative configurations on seeds 42–71:
+### V2 — Predictive Controller
 
-| Horizon | Beam width | Average pipes | Frame-limit episodes | Game-over episodes | Runtime |
-|---:|---:|---:|---:|---:|---:|
-| 30 | 20 | 158.00 | 30/30 | 0/30 | 225.59 s |
-| 30 | 100 | 150.80 | 27/30 | 3/30 | 1,510.48 s |
-| 60 | 20 | 113.37 | 13/30 | 17/30 | 354.25 s |
-| 60 | 100 | 102.70 | 14/30 | 16/30 | 1,439.43 s |
+File: `agents/predictive_agent.py`
 
-**Finding:** The original 30/20 configuration was strongest and fastest among these four tested configurations. Increasing the horizon or beam width did not improve this benchmark. These results do not establish why the alternatives performed worse; they establish the measured performance difference under this evaluation setup.
+V2 introduced basic trajectory prediction.
 
-## Current Development — V3.2
+In a 30-episode evaluation over seeds 42–71:
+- All 30 episodes failed at frame 50.
+- Average pipes: 0.
 
-V3.2 is a separate experimental implementation. V3.1 remains unchanged as the comparison baseline.
+The main identified weakness was that the controller did not adequately account for the time at which future pipes would reach the bird. It treated the currently relevant gap as if it remained the relevant target throughout the prediction horizon.
 
-The first V3.2 experiment changes trajectory scoring only: it adds a gradual alignment cost for approaching pipe gaps before horizontal overlap begins. Physics simulation, collision detection, beam-search structure, and emergency behaviour are intended to remain the same as V3.1.
+V2 is retained as a failed experiment for historical comparison.
 
-Later investigations may address pipe prediction limits and emergency behaviour, but those components are not part of the first scoring experiment.
+### V3 — Model-Predictive Control with Beam Search
 
-For detailed evaluation data, see [EXPERIMENTS.md](EXPERIMENTS.md).
+File: `agents/mpc_agent.py`
 
-For diagnosed failures, see [FAILURE_ANALYSIS.md](FAILURE_ANALYSIS.md).
+V3 simulates candidate action sequences and uses beam search to retain promising candidates. It also includes fallback behaviour when the beam cannot provide a usable candidate.
 
-For planned improvements, see [ROADMAP.md](ROADMAP.md).
+Evaluation over seeds 42–71:
+- Average pipes: 157.33
+- Best: 158
+- Worst: 138
+- Average frames: 5974.1
+- Frame-limit episodes: 29/30
+- Game-over episodes: 1/30
+- Runtime: 222.44 s
+
+Independent evaluation over seeds 100–129:
+- Average pipes: 138.43
+- Best: 158
+- Worst: 13
+- Average frames: 5263.90
+- Frame-limit episodes: 21/30
+- Game-over episodes: 9/30
+- Runtime: 1213.54 s
+
+The independent seed set exposed substantial variability that was not visible in the first evaluation.
+
+### V3.1 — Safety-Margin and Emergency-Action Improvements
+
+File: `agents/mpc_agent_v31.py`
+
+V3.1 added a safety margin and emergency-action behaviour while retaining the MPC structure. It became the strongest stable controller in the evaluated versions.
+
+Evaluation over seeds 42–71:
+- Average pipes: 158.00
+- Best: 158
+- Worst: 158
+- Average frames: 6000.00
+- Frame-limit episodes: 30/30
+- Game-over episodes: 0/30
+- Runtime: 225.59 s
+
+Independent evaluation over seeds 100–129:
+- Average pipes: 154.10
+- Best: 158
+- Worst: 41
+- Average frames: 5853.03
+- Frame-limit episodes: 29/30
+- Game-over episodes: 1/30
+- Runtime: 213.51 s
+
+Across the combined 60 episodes, V3 survived 50/60 episodes to the frame limit, while V3.1 survived 59/60.
+
+V3.1 is retained as the current stable baseline.
+
+#### V3.1 Horizon and Beam-Width Experiments
+
+All configurations below were evaluated over the same 30 seeds, 42–71, with a 6000-frame episode limit.
+
+| Horizon | Beam Width | Average Pipes | Best | Worst | Average Frames | Frame Limit | Game Over | Runtime |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 20 | 158.00 | 158 | 158 | 6000.00 | 30/30 | 0/30 | 225.59 s |
+| 30 | 100 | 150.80 | 158 | 62 | 5728.60 | 27/30 | 3/30 | 1510.48 s |
+| 60 | 20 | 113.37 | 158 | 2 | 4323.60 | 13/30 | 17/30 | 354.25 s |
+| 60 | 100 | 102.70 | 158 | 9 | 3920.50 | 14/30 | 16/30 | 1439.43 s |
+
+Within these tested configurations, horizon 30 and beam width 20 performed best and were also the fastest.
+
+Increasing beam width to 100 or horizon to 60 did not improve results.
+
+These are empirical observations for this seed set, not proof that the same configuration is optimal for every possible seed or environment setting.
+
+### V3.2 — Early-Alignment Scoring Experiment
+
+Files:
+- `agents/mpc_agent_v32.py`
+- `evaluation/evaluate_v32.py`
+
+V3.2 was created as a controlled scoring experiment based on V3.1.
+
+The intended scope was to change candidate ranking while keeping the following aligned with V3.1:
+- Physics simulation
+- Collision detection
+- Beam-search structure
+- Emergency-action behaviour
+- Fallback behaviour
+
+The new scoring term attempted to encourage the bird to align with an upcoming pipe gap before horizontal overlap.
+
+The implementation:
+- Predicted pipe horizontal position using the existing pipe speed.
+- Applied an alignment cost when a pipe overlapped the bird horizontally.
+- Applied a distance-weighted alignment cost to an approaching pipe within a 120 px lookahead.
+- Used `alignment_weight=0.5`.
+- Used `alignment_distance=120`.
+- Added the alignment cost during simulated future frames.
+
+Syntax compilation and import/constructor checks passed before evaluation.
+
+#### V3.2 Evaluation
+
+V3.2 was evaluated over seeds 42–71, with:
+- Episodes: 30
+- Horizon: 30
+- Beam width: 20
+- Maximum frames per episode: 6000
+
+Results:
+- Average pipes: 62.93
+- Best: 158
+- Worst: 4
+- Average frames: 2418.30
+- Frame-limit episodes: 3/30
+- Game-over episodes: 27/30
+- Runtime: 289.65 s
+
+V3.2 was a substantial regression compared with V3.1 on this seed set.
+
+The early-alignment scoring change should not replace V3.1.
+
+The detailed episode results and analysis are recorded in `EXPERIMENTS.md` and `FAILURE_ANALYSIS.md`.
+
+## Current Status
+
+- V3.1 remains the best stable controller.
+- V3.2 is retained as a failed scoring experiment.
+- V3.3 is the next planned controlled experiment.
+- V3.3 has not yet been implemented or evaluated.

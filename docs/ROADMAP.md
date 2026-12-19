@@ -1,123 +1,108 @@
-# Development Roadmap
 
-This document outlines the planned development of FlappyAI.
+# Roadmap
 
 ## Current Position
 
-MPC V3.1 is the strongest current implementation.
+V3.1 is the current stable baseline.
 
-With its established configuration (`horizon=30`, `beam_width=20`), it reached the 6,000-frame evaluation limit in 59 out of 60 episodes across the two established evaluation sets.
+It achieved:
+- Average 158.00 pipes on seeds 42–71.
+- Frame-limit survival in all 30 episodes on seeds 42–71.
+- Frame-limit survival in 29/30 episodes on the independent seeds 100–129.
 
-Additional parameter experiments on seeds 42–71 found that horizon 30 / beam width 20 outperformed the tested alternatives (30/100, 60/20, and 60/100). V3.1 remains the benchmark and will not be modified during V3.2 development.
+V3.2 is retained as a failed scoring experiment.
 
-The next milestone is V3.2.
+Its early-alignment cost reduced average performance to 62.93 pipes and caused 27/30 episodes to end in game over on seeds 42–71.
 
----
+Do not modify or overwrite V3.1 while developing the next version.
 
-## V3.2 — Improved Predictive Control
+## Immediate Next Step — V3.3 Scoring Experiment
 
-**Primary goal:** Improve early alignment with upcoming pipe gaps and prevent failures caused by poor preparation for future gaps.
+### Goal
 
-V3.2 will be developed as a separate agent implementation so V3.1 remains available as a stable baseline.
+Revisit early alignment without allowing the new term to overwhelm V3.1's existing scoring behaviour.
 
-### 1. First experiment: early alignment scoring
+### Proposed Design
 
-Change the trajectory-scoring function so that alignment with an approaching pipe gap begins to influence candidate ranking before horizontal overlap.
+1. Preserve V3.1's overlap scoring exactly. During horizontal overlap, retain the existing gap-centre distance penalty:
 
-The first experiment should:
+   `0.5 * abs(bird_center - gap_center)`
 
-- Retain the existing flap penalty.
-- Add a gradual alignment cost as a pipe approaches the bird.
-- Preserve the existing physics simulation.
-- Preserve the existing collision detection and safety margin.
-- Preserve the beam-search structure.
-- Preserve the existing emergency controller initially.
+2. Add only a small gradual early-alignment term for the nearest upcoming pipe.
 
-This isolates the effect of scoring changes.
+3. Limit or shape the early-alignment contribution so that it cannot accumulate without bound across every simulated frame.
 
-### 2. Evaluate the scoring change
+4. Avoid summing competing early-alignment costs from multiple upcoming pipes.
 
-Compare V3.2 with V3.1 using identical configurations and seeds.
+5. Keep V3.1's following components unchanged:
+   - Physics simulation
+   - Collision detection
+   - Beam-search structure
+   - Emergency action
+   - Fallback behaviour
 
-Priority tests:
+The proposed changes are hypotheses to test, not guaranteed improvements.
 
-- Seed 117 — known V3.1 failure.
-- Seeds 42–71 — original comparison set.
-- Seeds 100–129 — independent validation set.
-- Additional unseen seeds — generalization.
+The first V3.3 implementation should be deliberately conservative.
 
-Record average pipes, best and worst episode, average frames, frame-limit episodes, game-over episodes, and runtime.
+### Controlled Evaluation
 
-Do not treat a single successful seed as evidence of a general improvement.
+Use the same configuration as the V3.1 baseline:
 
-### 3. Reachability-aware planning
+- Seeds: 42–71
+- Episodes: 30
+- Horizon: 30
+- Beam width: 20
+- Maximum frames: 6000
 
-After evaluating the scoring change, investigate whether the planner should estimate if the bird can realistically reach a future gap based on:
+Compare:
+- Average, best, and worst pipes
+- Average frames
+- Frame-limit and game-over counts
+- Runtime
 
-- Current vertical position.
-- Current vertical velocity.
-- Available actions.
-- Time until the pipe arrives.
-- Bird and pipe collision dimensions.
+Do not judge V3.3 by its best episode alone.
 
-Keep this as a separate change so its effect can be measured independently.
+The primary comparison is aggregate survival against V3.1 on the same seeds.
 
-### 4. Pipe prediction limits
+If V3.3 regresses, preserve it as another experiment and investigate the scoring term before trying a different change.
 
-Investigate how the three pipe pairs in the current observation constrain longer-horizon planning.
+## Subsequent Investigations
 
-Determine whether the planner needs a more explicit model of future pipe generation before extending its horizon.
+### 1. Reachability-Aware Control
 
-Do not assume this is the cause of the poor horizon-60 results without further testing.
+Investigate whether the agent can determine if the bird can physically reach a safe vertical region before the pipe arrives.
 
-### 5. Improved emergency behaviour
+This may help distinguish a gap that is currently desirable from one that is still reachable given the bird's velocity and remaining time.
 
-Make emergency decisions account for upcoming obstacles and future reachability rather than relying only on immediate next-step evaluation.
+### 2. Observation and Pipe-Prediction Limits
 
-This should be evaluated separately from the first V3.2 scoring experiment.
+The environment observation exposes a finite number of upcoming pipes.
 
-### 6. Success criteria
+Investigate how planning horizon interacts with the number of visible pipe records and whether the controller is making decisions beyond the reliable information available to it.
 
-- Resolve or improve the known seed 117 failure.
-- Preserve strong performance on previous seed sets.
-- Avoid regressions on previously successful seeds.
-- Improve consistency across unseen seeds.
-- Keep computational cost reasonable.
+### 3. Emergency Behaviour
 
----
+Review cases where the beam becomes empty and the fallback action is used.
 
-## Future Versions
+Determine whether fallback activation is expected near unavoidable collisions or indicates that the candidate scoring/search process is failing to retain useful trajectories.
 
-### DQN Agent
+### 4. Broader Evaluation
 
-Develop a Deep Q-Network agent using the Gymnasium environment.
+After a candidate improves on seeds 42–71, evaluate it on an independent seed set before considering it a replacement for V3.1.
 
-Explore:
-- Neural-network-based action selection.
-- Experience replay.
-- Target networks.
-- Reward design.
-- Training stability and convergence.
+## Longer-Term Direction
 
-Compare its performance with the algorithmic and MPC controllers.
+Once the model-based controller is well documented and stable, consider a learning-based agent such as DQN.
 
-### Visual Perception
+This should be a separate development track rather than a replacement for the current baseline.
 
-Investigate replacing numerical environment observations with image-based inputs.
+The existing MPC agents and evaluation data can serve as interpretable baselines.
 
-Explore whether an agent can identify the bird, pipes, and safe gaps directly from rendered frames.
+## Versioning and Experiment Discipline
 
-### External Game Interaction
-
-Explore controlling an external Flappy Bird implementation rather than relying exclusively on the Gymnasium environment.
-
----
-
-## Development Principles
-
-- Preserve earlier agent versions as baselines.
-- Change one major algorithmic component at a time.
-- Use reproducible seeds and consistent evaluation settings.
-- Investigate failures instead of relying only on average scores.
-- Validate improvements on unseen seeds.
-- Document meaningful experiments and their results.
+- Keep V1, V2, V3, V3.1, and V3.2 available.
+- Keep V3.1 unchanged as the stable reference.
+- Give each meaningful experiment its own agent and evaluation script.
+- Record configuration, seed set, aggregate metrics, runtime, and failure observations.
+- Commit the implementation and its initial experiment setup separately from the later commit that records evaluation results when that separation is intentional.
