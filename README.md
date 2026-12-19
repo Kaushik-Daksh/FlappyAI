@@ -1,3 +1,5 @@
+[![GitHub release](https://img.shields.io/github/v/release/Kaushik-Daksh/FlappyAI)](https://github.com/Kaushik-Daksh/FlappyAI/releases/latest)
+
 # FlappyAI
 
 An experimental AI project exploring algorithmic control and reinforcement learning to play Flappy Bird.
