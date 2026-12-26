@@ -15,19 +15,23 @@ from agents.mpc_agent_v31 import MPCAgentV31
 from agents.mpc_agent_v33 import MPCAgentV33
 
 
-SEED = 44
+SEED = 59
 MAX_FRAMES = 6000
 
 HORIZON = 30
 BEAM_WIDTH = 20
+ALIGNMENT_WEIGHT = 0.025
 
 AGENTS = {
-    "V3.1": MPCAgentV31,
-    "V3.3": MPCAgentV33,
+    "V3.1": (MPCAgentV31, {}),
+    "V3.3": (
+        MPCAgentV33,
+        {"alignment_weight": ALIGNMENT_WEIGHT},
+    ),
 }
 
 
-def run_diagnostic(version, agent_class):
+def run_diagnostic(version, agent_class, agent_kwargs):
 
     env = gym.make("FlappyBird-v0", use_lidar=False)
 
@@ -36,6 +40,7 @@ def run_diagnostic(version, agent_class):
     agent = agent_class(
         horizon=HORIZON,
         beam_width=BEAM_WIDTH,
+        **agent_kwargs,
     )
 
     agent.debug = True
@@ -140,9 +145,11 @@ def main():
 
     results = []
 
-    for version, agent_class in AGENTS.items():
+    for version, (agent_class, agent_kwargs) in AGENTS.items():
 
-        results.append(run_diagnostic(version, agent_class))
+        results.append(
+            run_diagnostic(version, agent_class, agent_kwargs)
+        )
 
     print("\n========== COMPARISON ==========")
 
