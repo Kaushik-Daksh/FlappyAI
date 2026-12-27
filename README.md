@@ -1,45 +1,82 @@
-[![GitHub release](https://img.shields.io/github/v/release/Kaushik-Daksh/FlappyAI)](https://github.com/Kaushik-Daksh/FlappyAI/releases/latest)
+[![GitHub
+release](https://img.shields.io/github/v/release/Kaushik-Daksh/FlappyAI)](https://github.com/Kaushik-Daksh/FlappyAI/releases/latest)
 
 # FlappyAI
 
-An experimental AI project exploring algorithmic control and reinforcement learning to play Flappy Bird.
+An experimental AI project exploring different ways to teach an agent to
+play Flappy Bird, from hand-designed controllers to predictive planning
+and evolutionary learning.
 
-The project uses the `FlappyBird-v0` environment from Gymnasium to develop, test, and compare different approaches to game-playing AI.
+The project uses the `FlappyBird-v0` environment from Gymnasium to
+develop, test, and compare game-playing agents.
 
 ## Current Progress
 
-The project currently focuses on understanding the game environment, developing algorithmic agents, and evaluating their performance.
+The project has explored several approaches:
 
-### Implemented Agents
+  -----------------------------------------------------------------------
+  Agent                   Approach                Status
+  ----------------------- ----------------------- -----------------------
+  V1 --- Algorithmic      Position-based          Baseline
+  Agent                   gap-centre controller   
 
-| Agent | Description | Status |
-|---|---|---|
-| Algorithmic Agent V1 | Position-based gap-centre controller | Implemented |
-| Predictive Agent V2 | Basic trajectory prediction | Experimental |
-| MPC Agent V3 | Beam-search-based predictive controller | Implemented |
-| MPC Agent V3.1 | Improved MPC controller with safety margins and emergency behaviour | Experimental |
+  V2 --- Predictive Agent Basic trajectory        Failed experiment
+                          prediction              
+
+  V3 --- MPC Agent        Beam-search-based       Historical
+                          predictive controller   
+
+  V3.1 --- MPC Agent      Safety margins and      **Stable baseline**
+                          emergency behaviour     
+
+  V3.2 --- MPC Agent      Early-alignment scoring Failed experiment
+
+  V3.3 --- MPC Agent      Bounded early-alignment Experimental; did not
+                          scoring                 beat V3.1
+
+  V4 --- Reachability     Expands and compares    Experimental; on hold
+  Agent                   safe reachable states   
+  -----------------------------------------------------------------------
 
 ### Current Best Results
 
-MPC V3.1 was evaluated against V3 using two independent sets of 30 episodes.
+V3.1 is the strongest stable controller based on the completed
+multi-seed evaluations.
 
-| Metric | MPC V3 | MPC V3.1 |
-|---|---:|---:|
-| Episodes surviving to frame limit | 50/60 | 59/60 |
-| Average pipes (seeds 42–71) | 157.33 | 158.00 |
-| Average pipes (seeds 100–129) | 138.43 | 154.10 |
+  ---------------------------------------------------------------------
+  Metric                                    V3                     V3.1
+  ------------------- ------------------------ ------------------------
+  Episodes surviving                     50/60                    59/60
+  to frame limit                               
+  across seeds 42--71                          
+  and 100--129                                 
 
-These results are from the current experimental setup and do not guarantee performance on every seed.
+  Average pipes                         157.33                   158.00
+  (seeds 42--71)                               
+
+  Average pipes                         138.43                   154.10
+  (seeds 100--129)                             
+  ---------------------------------------------------------------------
+
+V4 also completed one 6000-frame test on seed 42, with a runtime of
+124.65 seconds. This is a single-seed prototype result, not a multi-seed
+comparison with V3.1.
+
+For full configurations, per-seed results, and failure analysis, see the
+documentation in `docs/`.
 
 ## Project Structure
 
-```text
+``` text
 FlappyAI/
 ├── agents/
 │   ├── algorithmic_agent.py
 │   ├── predictive_agent.py
 │   ├── mpc_agent.py
-│   └── mpc_agent_v31.py
+│   ├── mpc_agent_v31.py
+│   ├── mpc_agent_v32.py
+│   ├── mpc_agent_v33.py
+│   └── reachability_agent.py
 ├── docs/
 │   ├── DEVELOPMENT_LOG.md
 │   ├── EXPERIMENTS.md
@@ -50,6 +87,8 @@ FlappyAI/
 │   ├── evaluate.py
 │   ├── run_mpc_v3.py
 │   ├── run_mpc_v31.py
+│   ├── evaluate_v32.py
+│   ├── test_reachability.py
 │   ├── validate_mpc.py
 │   └── watch_agent.py
 ├── tests/
@@ -62,17 +101,19 @@ FlappyAI/
 └── requirements.txt
 ```
 
-The scripts in `tests/` are manual inspection and simulation utilities. They are not automated pytest test cases.
+The scripts in `tests/` are manual inspection and simulation utilities.
+They are not automated pytest test cases.
 
-`NOTE` preserves the original Algorithmic Agent V1 baseline results from the initial 10-episode evaluation.
+`NOTE` preserves the original Algorithmic Agent V1 baseline results from
+the initial 10-episode evaluation.
 
 ## Requirements
 
-- Python 3.11
-- Gymnasium
-- flappy-bird-gymnasium
-- NumPy
-- PyTorch
+-   Python 3.11
+-   Gymnasium
+-   flappy-bird-gymnasium
+-   NumPy
+-   PyTorch
 
 The complete dependency list is available in `requirements.txt`.
 
@@ -80,32 +121,32 @@ The complete dependency list is available in `requirements.txt`.
 
 Clone the repository:
 
-```bash
+``` bash
 git clone https://github.com/Kaushik-Daksh/FlappyAI.git
 cd FlappyAI
 ```
 
 Create and activate a virtual environment:
 
-```bash
+``` bash
 python -m venv .venv
 ```
 
 Windows Command Prompt:
 
-```cmd
+``` cmd
 .venv\Scripts\activate
 ```
 
 Git Bash:
 
-```bash
+``` bash
 source .venv/Scripts/activate
 ```
 
 Install dependencies:
 
-```bash
+``` bash
 pip install -r requirements.txt
 ```
 
@@ -113,42 +154,55 @@ pip install -r requirements.txt
 
 Run the MPC V3 evaluation:
 
-```bash
+``` bash
 python -m evaluation.run_mpc_v3
 ```
 
 Run the MPC V3.1 evaluation:
 
-```bash
+``` bash
 python -m evaluation.run_mpc_v31
+```
+
+Run the reachability prototype test:
+
+``` bash
+python -m evaluation.test_reachability
 ```
 
 Watch the V3.1 agent play:
 
-```bash
+``` bash
 python -m evaluation.watch_agent
 ```
 
 Run the multi-agent evaluation:
 
-```bash
+``` bash
 python -m evaluation.evaluate
 ```
 
 ## Roadmap
 
-- [x] Explore the Flappy Bird environment and its physics.
-- [x] Develop a basic algorithmic controller.
-- [x] Experiment with predictive control.
-- [x] Develop an MPC-style beam-search controller.
-- [x] Improve controller safety and robustness.
-- [ ] Investigate remaining MPC failure cases.
-- [ ] Develop a Deep Q-Network (DQN) agent.
-- [ ] Compare algorithmic and learning-based approaches.
-- [ ] Explore visual perception and external game interaction.
+-   [x] Explore the Flappy Bird environment and its physics.
+-   [x] Develop a basic algorithmic controller.
+-   [x] Experiment with predictive control.
+-   [x] Develop an MPC-style beam-search controller.
+-   [x] Improve controller safety and robustness.
+-   [x] Experiment with early-alignment scoring.
+-   [x] Prototype reachability-based control.
+-   [ ] Build a neural network controlled by an evolutionary algorithm.
+-   [ ] Implement fitness evaluation, parent selection, crossover, and
+    mutation.
+-   [ ] Evaluate evolved agents across independent seeds.
+-   [ ] Compare evolutionary agents with the existing controllers.
+-   [ ] Explore reinforcement learning and visual perception as separate
+    future directions.
 
 ## Contributions and Feedback
 
-This is an ongoing learning project. Suggestions, feedback, bug reports, and contributions are welcome.
+This is an ongoing learning project. Suggestions, feedback, bug reports,
+and contributions are welcome.
 
-If you find something interesting or have ideas for improving the agents, feel free to open an issue or start a discussion.
+If you find something interesting or have ideas for improving the
+agents, feel free to open an issue or start a discussion.
