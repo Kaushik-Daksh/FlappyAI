@@ -245,3 +245,38 @@ study and optimization.
 -   The next planned development track is a from-scratch neuroevolution
     agent using populations, fitness-based selection,
     crossover/breeding, and mutation.
+
+
+### Neuroevolution — Initial Implementation and Package Organization
+
+The first neuroevolution components have been implemented separately from
+the existing hand-designed and planning agents.
+
+The `neuroevolution/` package now contains:
+
+- `neural_network.py`: a 12-8-1 feedforward neural network with sigmoid
+  activation and a binary flap/no-flap action mapping.
+- `population.py`: population initialization, fitness storage, tournament
+  selection, uniform crossover, Gaussian mutation, and elitism.
+- `evaluator.py`: single-individual evaluation in `FlappyBird-v0`, with
+  one reusable environment instance.
+- `tests/`: focused tests for the network, population operations, and
+  environment evaluator.
+
+The environment observation mapping was inspected in
+`flappy_bird_gymnasium/envs/flappy_bird_env.py`. The network receives all
+12 normalized features: three sorted pipe records (horizontal position,
+top boundary, and bottom boundary for each), followed by bird vertical
+position, vertical velocity, and rotation.
+
+The current fitness function is:
+
+`fitness = pipes_passed + frames_survived / max_frames`
+
+The network, parameter-management, population, crossover, mutation, and
+evolution tests pass. The individual evaluator was also tested against the
+real environment. Evaluating a complete population and running successive
+generations remain the next implementation steps.
+
+Neuroevolution code and tests are kept in their own package so the existing
+V1–V4 agents and their evaluation scripts remain separate and available.

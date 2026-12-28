@@ -45,19 +45,44 @@ The first implementation should be intentionally simple and
 understandable. Avoid adding unnecessary algorithmic complexity before a
 working evolutionary loop exists.
 
-### Initial Design Questions
+### Initial Design Decisions
 
-Before implementation, define: - Which environment observations the
-network receives. - The neural-network architecture and output-to-action
-mapping. - The population size and number of episodes used for fitness
-evaluation. - A fitness function that rewards survival and meaningful
-progress without encouraging undesirable behaviour. - Parent-selection
-and crossover methods. - Mutation probability and mutation magnitude. -
-Whether each individual is evaluated on one seed or a consistent set of
-seeds.
+The first implementation now uses the following choices:
 
-These are design decisions for the upcoming implementation; they are not
-fixed or evaluated yet.
+- **Inputs:** all 12 normalized features from `FlappyBird-v0`, including
+  the three nearest pipes, bird vertical position, vertical velocity, and
+  rotation.
+- **Network:** 12 input neurons, 8 hidden neurons, and 1 sigmoid output.
+- **Action mapping:** output values at least 0.5 mean flap (`1`); lower
+  values mean do nothing (`0`).
+- **Population:** 100 individuals by default.
+- **Selection:** tournament selection with a tournament size of 3.
+- **Crossover:** uniform parameter-wise crossover.
+- **Mutation:** Gaussian perturbations with a default mutation rate of
+  0.1 and mutation strength of 0.1.
+- **Elitism:** preserve the best 5 individuals by default.
+- **Fitness:** `pipes_passed + frames_survived / max_frames`.
+- **Evaluation:** currently one episode per individual. The evaluator
+  reuses one Gymnasium environment instance and resets it with the
+  requested seed.
+
+These are initial implementation settings, not claims that the settings
+are optimal.
+
+### Implementation Status
+
+- [x] Implement the feedforward neural network and parameter copying.
+- [x] Implement population initialization and fitness storage.
+- [x] Implement tournament selection, uniform crossover, and mutation.
+- [x] Implement elitism and next-generation creation.
+- [x] Implement single-individual environment evaluation.
+- [x] Move neuroevolution code and tests into the dedicated
+      `neuroevolution/` package.
+- [ ] Evaluate every individual in a population and connect results to
+      `Population.evaluate_fitness()`.
+- [ ] Run successive generations and record generation statistics.
+- [ ] Evaluate individuals across multiple seeds.
+- [ ] Save and reload population checkpoints.
 
 ### Experimental Discipline
 
